@@ -1,0 +1,536 @@
+import { useState } from "react";
+
+const TABS = ["strategy", "channels", "messaging", "30-day plan"];
+
+const LoadingDots = () => {
+  const [dots, setDots] = useState("");
+  useState(() => {
+    const interval = setInterval(() => {
+      setDots(prev => prev.length >= 3 ? "" : prev + ".");
+    }, 400);
+    return () => clearInterval(interval);
+  });
+  return <span>{dots}</span>;
+};
+
+export default function GTMGenerator() {
+  const [companyName, setCompanyName] = useState("");
+  const [oneLiner, setOneLiner] = useState("");
+  const [stage, setStage] = useState("seed");
+  const [targetCustomer, setTargetCustomer] = useState("");
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [activeTab, setActiveTab] = useState("strategy");
+
+  const generate = async () => {
+    if (!companyName || !oneLiner || !targetCustomer) return;
+    setLoading(true);
+    setError(null);
+    setResult(null);
+
+    const prompt = `You are an elite GTM strategist. Given a startup's details, generate a comprehensive go-to-market playbook.
+
+Startup: ${companyName}
+What they do: ${oneLiner}
+Stage: ${stage}
+Target customer: ${targetCustomer}
+
+Respond ONLY in valid JSON (no markdown, no backticks, no preamble). Use this exact structure:
+
+{
+  "positioning": {
+    "statement": "For [target] who [need], [Company] is the [category] that [key benefit]. Unlike [alternatives], we [differentiator].",
+    "category": "How to frame what you are in one phrase",
+    "enemy": "What you are replacing or fighting against",
+    "superpower": "The one thing you do better than anyone"
+  },
+  "channels": [
+    {
+      "name": "Channel name",
+      "why": "Why this channel works for this specific startup",
+      "tactic": "Specific tactical action to take this week",
+      "cost": "Free / Low / Medium / High",
+      "timeline": "Days to first results"
+    },
+    {
+      "name": "Channel 2",
+      "why": "Why",
+      "tactic": "Tactic",
+      "cost": "Cost level",
+      "timeline": "Timeline"
+    },
+    {
+      "name": "Channel 3",
+      "why": "Why",
+      "tactic": "Tactic",
+      "cost": "Cost level",
+      "timeline": "Timeline"
+    }
+  ],
+  "messaging": {
+    "headline": "The one line that goes on the homepage",
+    "subhead": "The supporting line that explains how",
+    "cold_email_hook": "First line of a cold email that gets opened",
+    "linkedin_hook": "First line of a LinkedIn post that stops the scroll",
+    "objection_1": { "objection": "Common objection", "response": "How to handle it" },
+    "objection_2": { "objection": "Second objection", "response": "Response" }
+  },
+  "thirty_day_plan": {
+    "week_1": { "theme": "Theme", "actions": ["Action 1", "Action 2", "Action 3"] },
+    "week_2": { "theme": "Theme", "actions": ["Action 1", "Action 2", "Action 3"] },
+    "week_3": { "theme": "Theme", "actions": ["Action 1", "Action 2", "Action 3"] },
+    "week_4": { "theme": "Theme", "actions": ["Action 1", "Action 2", "Action 3"] }
+  }
+}`;
+
+    try {
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
+      });
+
+      const data = await response.json();
+      const text = data.content
+        .filter((item) => item.type === "text")
+        .map((item) => item.text)
+        .join("");
+      
+      const clean = text.replace(/```json|```/g, "").trim();
+      const parsed = JSON.parse(clean);
+      setResult(parsed);
+      setActiveTab("strategy");
+    } catch (err) {
+      setError("Something went wrong. Try again.");
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const s = {
+    page: {
+      minHeight: "100vh",
+      background: "#faf9f7",
+      fontFamily: "'Helvetica Neue', 'Segoe UI', sans-serif",
+      color: "#1a1a1a",
+      padding: "0",
+    },
+    header: {
+      background: "#1a1a1a",
+      padding: "40px 32px 32px",
+      color: "#fff",
+    },
+    tag: {
+      display: "inline-block",
+      background: "rgba(124,92,252,0.15)",
+      color: "#a78bfa",
+      fontSize: 11,
+      fontWeight: 600,
+      padding: "4px 10px",
+      borderRadius: 4,
+      letterSpacing: "0.08em",
+      textTransform: "uppercase",
+      marginBottom: 12,
+    },
+    h1: {
+      fontSize: 28,
+      fontWeight: 700,
+      margin: "0 0 6px",
+      lineHeight: 1.15,
+      letterSpacing: "-0.02em",
+    },
+    subtitle: {
+      fontSize: 14,
+      color: "#999",
+      margin: 0,
+      lineHeight: 1.5,
+      maxWidth: 500,
+    },
+    content: {
+      padding: "32px",
+      maxWidth: 720,
+      margin: "0 auto",
+    },
+    inputGroup: {
+      marginBottom: 18,
+    },
+    label: {
+      display: "block",
+      fontSize: 12,
+      fontWeight: 600,
+      color: "#666",
+      marginBottom: 6,
+      textTransform: "uppercase",
+      letterSpacing: "0.06em",
+    },
+    input: {
+      width: "100%",
+      padding: "12px 14px",
+      fontSize: 15,
+      border: "1.5px solid #e0ddd8",
+      borderRadius: 8,
+      background: "#fff",
+      color: "#1a1a1a",
+      outline: "none",
+      boxSizing: "border-box",
+      transition: "border-color 0.2s",
+    },
+    select: {
+      width: "100%",
+      padding: "12px 14px",
+      fontSize: 15,
+      border: "1.5px solid #e0ddd8",
+      borderRadius: 8,
+      background: "#fff",
+      color: "#1a1a1a",
+      outline: "none",
+      boxSizing: "border-box",
+      appearance: "none",
+    },
+    button: {
+      width: "100%",
+      padding: "14px",
+      fontSize: 15,
+      fontWeight: 600,
+      background: "#1a1a1a",
+      color: "#fff",
+      border: "none",
+      borderRadius: 8,
+      cursor: "pointer",
+      marginTop: 8,
+      transition: "all 0.2s",
+      letterSpacing: "0.02em",
+    },
+    tabs: {
+      display: "flex",
+      gap: 0,
+      borderBottom: "1.5px solid #e0ddd8",
+      marginBottom: 24,
+      marginTop: 32,
+    },
+    tab: (active) => ({
+      padding: "10px 18px",
+      fontSize: 13,
+      fontWeight: active ? 600 : 400,
+      color: active ? "#1a1a1a" : "#999",
+      background: "none",
+      border: "none",
+      borderBottom: active ? "2px solid #1a1a1a" : "2px solid transparent",
+      cursor: "pointer",
+      textTransform: "capitalize",
+      transition: "all 0.2s",
+      marginBottom: -1.5,
+    }),
+    card: {
+      background: "#fff",
+      border: "1px solid #e8e5e0",
+      borderRadius: 12,
+      padding: "20px 24px",
+      marginBottom: 16,
+    },
+    cardTitle: {
+      fontSize: 11,
+      fontWeight: 600,
+      color: "#999",
+      textTransform: "uppercase",
+      letterSpacing: "0.08em",
+      marginBottom: 8,
+    },
+    cardValue: {
+      fontSize: 16,
+      fontWeight: 500,
+      color: "#1a1a1a",
+      lineHeight: 1.5,
+    },
+    channelCard: {
+      background: "#fff",
+      border: "1px solid #e8e5e0",
+      borderRadius: 12,
+      padding: "20px 24px",
+      marginBottom: 14,
+    },
+    channelName: {
+      fontSize: 16,
+      fontWeight: 600,
+      color: "#1a1a1a",
+      marginBottom: 6,
+    },
+    channelWhy: {
+      fontSize: 14,
+      color: "#555",
+      lineHeight: 1.5,
+      marginBottom: 12,
+    },
+    channelMeta: {
+      display: "flex",
+      gap: 16,
+      flexWrap: "wrap",
+    },
+    metaBadge: (type) => ({
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 4,
+      fontSize: 12,
+      color: type === "cost" ? "#7c5cfc" : type === "time" ? "#059669" : "#666",
+      fontWeight: 500,
+    }),
+    weekCard: {
+      background: "#fff",
+      border: "1px solid #e8e5e0",
+      borderRadius: 12,
+      padding: "20px 24px",
+      marginBottom: 14,
+    },
+    weekTitle: {
+      fontSize: 13,
+      fontWeight: 600,
+      color: "#7c5cfc",
+      marginBottom: 4,
+      textTransform: "uppercase",
+      letterSpacing: "0.06em",
+    },
+    weekTheme: {
+      fontSize: 16,
+      fontWeight: 600,
+      color: "#1a1a1a",
+      marginBottom: 12,
+    },
+    actionItem: {
+      fontSize: 14,
+      color: "#444",
+      lineHeight: 1.6,
+      paddingLeft: 16,
+      position: "relative",
+      marginBottom: 6,
+    },
+    footer: {
+      marginTop: 40,
+      paddingTop: 20,
+      borderTop: "1px solid #e8e5e0",
+      fontSize: 12,
+      color: "#aaa",
+      textAlign: "center",
+      lineHeight: 1.6,
+    },
+    loadingBox: {
+      textAlign: "center",
+      padding: "60px 20px",
+      color: "#999",
+      fontSize: 15,
+    },
+  };
+
+  return (
+    <div style={s.page}>
+      <div style={s.header}>
+        <div style={s.tag}>AI-Powered</div>
+        <h1 style={s.h1}>GTM Strategy Generator</h1>
+        <p style={s.subtitle}>
+          Enter any startup's details. Get a full go-to-market playbook: positioning, channels, messaging, and a 30-day action plan.
+        </p>
+      </div>
+
+      <div style={s.content}>
+        <div style={s.inputGroup}>
+          <label style={s.label}>Company Name</label>
+          <input
+            style={s.input}
+            placeholder="e.g. Rumik AI"
+            value={companyName}
+            onChange={(e) => setCompanyName(e.target.value)}
+            onFocus={(e) => (e.target.style.borderColor = "#1a1a1a")}
+            onBlur={(e) => (e.target.style.borderColor = "#e0ddd8")}
+          />
+        </div>
+
+        <div style={s.inputGroup}>
+          <label style={s.label}>What do they do? (one-liner)</label>
+          <input
+            style={s.input}
+            placeholder="e.g. Building the most human AI companion with expressive voice"
+            value={oneLiner}
+            onChange={(e) => setOneLiner(e.target.value)}
+            onFocus={(e) => (e.target.style.borderColor = "#1a1a1a")}
+            onBlur={(e) => (e.target.style.borderColor = "#e0ddd8")}
+          />
+        </div>
+
+        <div style={{ display: "flex", gap: 16 }}>
+          <div style={{ ...s.inputGroup, flex: 1 }}>
+            <label style={s.label}>Stage</label>
+            <select style={s.select} value={stage} onChange={(e) => setStage(e.target.value)}>
+              <option value="pre-seed">Pre-seed</option>
+              <option value="seed">Seed</option>
+              <option value="series-a">Series A</option>
+              <option value="series-b">Series B</option>
+              <option value="growth">Growth</option>
+            </select>
+          </div>
+          <div style={{ ...s.inputGroup, flex: 2 }}>
+            <label style={s.label}>Target Customer</label>
+            <input
+              style={s.input}
+              placeholder="e.g. Gen Z in India who want an emotional companion"
+              value={targetCustomer}
+              onChange={(e) => setTargetCustomer(e.target.value)}
+              onFocus={(e) => (e.target.style.borderColor = "#1a1a1a")}
+              onBlur={(e) => (e.target.style.borderColor = "#e0ddd8")}
+            />
+          </div>
+        </div>
+
+        <button
+          style={{
+            ...s.button,
+            opacity: loading || !companyName || !oneLiner || !targetCustomer ? 0.5 : 1,
+          }}
+          onClick={generate}
+          disabled={loading || !companyName || !oneLiner || !targetCustomer}
+        >
+          {loading ? "Generating GTM Playbook..." : "Generate GTM Strategy"}
+        </button>
+
+        {error && (
+          <div style={{ color: "#ef4444", fontSize: 14, marginTop: 12, textAlign: "center" }}>
+            {error}
+          </div>
+        )}
+
+        {loading && (
+          <div style={s.loadingBox}>
+            <div style={{ fontSize: 24, marginBottom: 12 }}>
+              <span style={{ display: "inline-block", animation: "spin 1.5s linear infinite" }}>&#9881;</span>
+            </div>
+            Analyzing {companyName}'s market position and building your playbook...
+          </div>
+        )}
+
+        {result && (
+          <>
+            <div style={s.tabs}>
+              {TABS.map((tab) => (
+                <button key={tab} style={s.tab(activeTab === tab)} onClick={() => setActiveTab(tab)}>
+                  {tab === "30-day plan" ? "30-Day Plan" : tab}
+                </button>
+              ))}
+            </div>
+
+            {activeTab === "strategy" && (
+              <div>
+                <div style={s.card}>
+                  <div style={s.cardTitle}>Positioning Statement</div>
+                  <div style={{ ...s.cardValue, fontSize: 17, fontWeight: 600, lineHeight: 1.5 }}>
+                    {result.positioning?.statement}
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 14 }}>
+                  <div style={{ ...s.card, flex: 1 }}>
+                    <div style={s.cardTitle}>Category</div>
+                    <div style={s.cardValue}>{result.positioning?.category}</div>
+                  </div>
+                  <div style={{ ...s.card, flex: 1 }}>
+                    <div style={s.cardTitle}>The Enemy</div>
+                    <div style={s.cardValue}>{result.positioning?.enemy}</div>
+                  </div>
+                </div>
+                <div style={s.card}>
+                  <div style={s.cardTitle}>Superpower</div>
+                  <div style={s.cardValue}>{result.positioning?.superpower}</div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === "channels" && (
+              <div>
+                {result.channels?.map((ch, i) => (
+                  <div key={i} style={s.channelCard}>
+                    <div style={s.channelName}>
+                      {i + 1}. {ch.name}
+                    </div>
+                    <div style={s.channelWhy}>{ch.why}</div>
+                    <div style={{ ...s.card, background: "#faf9f7", border: "1px solid #f0ede8", marginBottom: 12 }}>
+                      <div style={{ ...s.cardTitle, fontSize: 10 }}>This Week's Tactic</div>
+                      <div style={{ fontSize: 14, color: "#333", lineHeight: 1.5 }}>{ch.tactic}</div>
+                    </div>
+                    <div style={s.channelMeta}>
+                      <span style={s.metaBadge("cost")}>Cost: {ch.cost}</span>
+                      <span style={s.metaBadge("time")}>First results: {ch.timeline}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeTab === "messaging" && (
+              <div>
+                <div style={s.card}>
+                  <div style={s.cardTitle}>Homepage Headline</div>
+                  <div style={{ ...s.cardValue, fontSize: 20, fontWeight: 700 }}>
+                    {result.messaging?.headline}
+                  </div>
+                </div>
+                <div style={s.card}>
+                  <div style={s.cardTitle}>Supporting Line</div>
+                  <div style={s.cardValue}>{result.messaging?.subhead}</div>
+                </div>
+                <div style={{ display: "flex", gap: 14 }}>
+                  <div style={{ ...s.card, flex: 1 }}>
+                    <div style={s.cardTitle}>Cold Email Hook</div>
+                    <div style={{ fontSize: 14, color: "#333", lineHeight: 1.5, fontStyle: "italic" }}>
+                      "{result.messaging?.cold_email_hook}"
+                    </div>
+                  </div>
+                  <div style={{ ...s.card, flex: 1 }}>
+                    <div style={s.cardTitle}>LinkedIn Hook</div>
+                    <div style={{ fontSize: 14, color: "#333", lineHeight: 1.5, fontStyle: "italic" }}>
+                      "{result.messaging?.linkedin_hook}"
+                    </div>
+                  </div>
+                </div>
+                <div style={{ ...s.cardTitle, marginTop: 20, marginBottom: 12 }}>Objection Handling</div>
+                {[result.messaging?.objection_1, result.messaging?.objection_2].filter(Boolean).map((obj, i) => (
+                  <div key={i} style={{ ...s.card, marginBottom: 12 }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: "#ef4444", marginBottom: 6 }}>
+                      "{obj.objection}"
+                    </div>
+                    <div style={{ fontSize: 14, color: "#333", lineHeight: 1.5 }}>{obj.response}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeTab === "30-day plan" && (
+              <div>
+                {["week_1", "week_2", "week_3", "week_4"].map((week, i) => {
+                  const w = result.thirty_day_plan?.[week];
+                  if (!w) return null;
+                  return (
+                    <div key={i} style={s.weekCard}>
+                      <div style={s.weekTitle}>Week {i + 1}</div>
+                      <div style={s.weekTheme}>{w.theme}</div>
+                      {w.actions?.map((action, j) => (
+                        <div key={j} style={s.actionItem}>
+                          <span style={{ position: "absolute", left: 0, color: "#7c5cfc", fontWeight: 600 }}>
+                            {j + 1}.
+                          </span>
+                          {action}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div style={s.footer}>
+              Built by Muskan | Product & Strategy<br />
+              Powered by Claude API | Not affiliated with {companyName}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

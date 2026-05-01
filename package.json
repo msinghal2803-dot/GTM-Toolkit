@@ -1,0 +1,377 @@
+import { useState, useMemo } from "react";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart } from "recharts";
+
+const formatNum = (n) => {
+  if (n >= 1000000) return (n / 1000000).toFixed(2) + "M";
+  if (n >= 1000) return (n / 1000).toFixed(1) + "K";
+  return Math.round(n).toString();
+};
+
+const Slider = ({ label, value, onChange, min, max, step, unit, description }) => (
+  <div style={{ marginBottom: 20 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}>
+      <span style={{ fontSize: 13, color: "#a0a0a0", fontFamily: "'DM Sans', sans-serif", letterSpacing: "0.02em" }}>{label}</span>
+      <span style={{ fontSize: 18, color: "#e0e0e0", fontFamily: "'Space Mono', monospace", fontWeight: 700 }}>
+        {unit === "%" ? value + "%" : unit === "x" ? value + "x" : formatNum(value)}
+      </span>
+    </div>
+    {description && <div style={{ fontSize: 11, color: "#666", marginBottom: 8, fontFamily: "'DM Sans', sans-serif" }}>{description}</div>}
+    <input
+      type="range"
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      onChange={(e) => onChange(parseFloat(e.target.value))}
+      style={{
+        width: "100%",
+        height: 4,
+        appearance: "none",
+        background: `linear-gradient(to right, #7c5cfc ${((value - min) / (max - min)) * 100}%, #2a2a2a ${((value - min) / (max - min)) * 100}%)`,
+        borderRadius: 4,
+        outline: "none",
+        cursor: "pointer",
+      }}
+    />
+  </div>
+);
+
+const MetricCard = ({ label, value, sub }) => (
+  <div style={{
+    background: "rgba(124, 92, 252, 0.08)",
+    border: "1px solid rgba(124, 92, 252, 0.2)",
+    borderRadius: 12,
+    padding: "16px 20px",
+    flex: 1,
+    minWidth: 140,
+  }}>
+    <div style={{ fontSize: 11, color: "#888", fontFamily: "'DM Sans', sans-serif", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>{label}</div>
+    <div style={{ fontSize: 24, color: "#e0e0e0", fontFamily: "'Space Mono', monospace", fontWeight: 700 }}>{value}</div>
+    {sub && <div style={{ fontSize: 11, color: "#7c5cfc", marginTop: 2, fontFamily: "'DM Sans', sans-serif" }}>{sub}</div>}
+  </div>
+);
+
+const CustomTooltip = ({ active, payload, label }) => {
+  if (active && payload && payload.length) {
+    return (
+      <div style={{
+        background: "#1a1a1a",
+        border: "1px solid #333",
+        borderRadius: 8,
+        padding: "10px 14px",
+        fontFamily: "'DM Sans', sans-serif",
+      }}>
+        <div style={{ color: "#888", fontSize: 11, marginBottom: 4 }}>Month {label}</div>
+        {payload.map((p, i) => (
+          <div key={i} style={{ color: p.color, fontSize: 13, fontWeight: 600 }}>
+            {p.name}: {formatNum(p.value)}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return null;
+};
+
+export default function GrowthSimulator() {
+  const [mau, setMau] = useState(1000000);
+  const [organicGrowth, setOrganicGrowth] = useState(12);
+  const [d7Retention, setD7Retention] = useState(35);
+  const [d30Retention, setD30Retention] = useState(18);
+  const [viralCoeff, setViralCoeff] = useState(0.15);
+  const [churn, setChurn] = useState(8);
+
+  const [compareRetention, setCompareRetention] = useState(false);
+
+  const data = useMemo(() => {
+    const months = [];
+    let current = mau;
+    let currentBoosted = mau;
+    const retentionMultiplier = (d7Retention / 100) * (d30Retention / d7Retention);
+    const boostedRetention = Math.min((d30Retention + 5) / 100, 0.95);
+
+    for (let i = 0; i <= 12; i++) {
+      months.push({
+        month: i,
+        base: Math.round(current),
+        boosted: compareRetention ? Math.round(currentBoosted) : undefined,
+      });
+
+      if (i < 12) {
+        const newUsers = current * (organicGrowth / 100);
+        const viralUsers = current * viralCoeff * retentionMultiplier;
+        const retained = current * (1 - churn / 100);
+        current = retained + newUsers * retentionMultiplier + viralUsers;
+
+        if (compareRetention) {
+          const newUsersBoosted = currentBoosted * (organicGrowth / 100);
+          const viralUsersBoosted = currentBoosted * viralCoeff * boostedRetention;
+          const retainedBoosted = currentBoosted * (1 - Math.max(churn - 2, 1) / 100);
+          currentBoosted = retainedBoosted + newUsersBoosted * boostedRetention + viralUsersBoosted;
+        }
+      }
+    }
+    return months;
+  }, [mau, organicGrowth, d7Retention, d30Retention, viralCoeff, churn, compareRetention]);
+
+  const month3 = data[3]?.base || 0;
+  const month6 = data[6]?.base || 0;
+  const month12 = data[12]?.base || 0;
+  const growthMultiple = (month12 / mau).toFixed(1);
+
+  return (
+    <div style={{
+      minHeight: "100vh",
+      background: "#0d0d0d",
+      color: "#e0e0e0",
+      fontFamily: "'DM Sans', sans-serif",
+      padding: "40px 24px",
+      maxWidth: 800,
+      margin: "0 auto",
+    }}>
+      <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+
+      <div style={{ marginBottom: 8 }}>
+        <span style={{
+          fontSize: 11,
+          color: "#7c5cfc",
+          fontFamily: "'Space Mono', monospace",
+          textTransform: "uppercase",
+          letterSpacing: "0.15em",
+        }}>growth model</span>
+      </div>
+
+      <h1 style={{
+        fontSize: 32,
+        fontWeight: 700,
+        color: "#ffffff",
+        margin: "0 0 6px 0",
+        fontFamily: "'DM Sans', sans-serif",
+        lineHeight: 1.1,
+      }}>
+        ira — 12 month projection
+      </h1>
+
+      <p style={{
+        fontSize: 14,
+        color: "#666",
+        margin: "0 0 32px 0",
+        lineHeight: 1.5,
+        maxWidth: 520,
+      }}>
+        Adjust the levers below to model how retention, organic growth, and virality compound over time. No real data — just a framework for thinking about growth.
+      </p>
+
+      {/* Metric Cards */}
+      <div style={{ display: "flex", gap: 12, marginBottom: 32, flexWrap: "wrap" }}>
+        <MetricCard label="Month 3" value={formatNum(month3)} />
+        <MetricCard label="Month 6" value={formatNum(month6)} />
+        <MetricCard label="Month 12" value={formatNum(month12)} sub={growthMultiple + "x growth"} />
+      </div>
+
+      {/* Chart */}
+      <div style={{
+        background: "#111",
+        borderRadius: 16,
+        border: "1px solid #1e1e1e",
+        padding: "24px 16px 16px 0",
+        marginBottom: 32,
+      }}>
+        <ResponsiveContainer width="100%" height={300}>
+          <AreaChart data={data}>
+            <defs>
+              <linearGradient id="baseGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#7c5cfc" stopOpacity={0.3} />
+                <stop offset="100%" stopColor="#7c5cfc" stopOpacity={0} />
+              </linearGradient>
+              <linearGradient id="boostedGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#34d399" stopOpacity={0.25} />
+                <stop offset="100%" stopColor="#34d399" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="#1e1e1e" />
+            <XAxis
+              dataKey="month"
+              stroke="#444"
+              fontSize={11}
+              fontFamily="Space Mono"
+              tickFormatter={(v) => `M${v}`}
+            />
+            <YAxis
+              stroke="#444"
+              fontSize={11}
+              fontFamily="Space Mono"
+              tickFormatter={formatNum}
+              width={55}
+            />
+            <Tooltip content={<CustomTooltip />} />
+            <Area
+              type="monotone"
+              dataKey="base"
+              stroke="#7c5cfc"
+              strokeWidth={2.5}
+              fill="url(#baseGrad)"
+              name="Projected MAU"
+              dot={false}
+              activeDot={{ r: 4, fill: "#7c5cfc" }}
+            />
+            {compareRetention && (
+              <Area
+                type="monotone"
+                dataKey="boosted"
+                stroke="#34d399"
+                strokeWidth={2}
+                strokeDasharray="6 3"
+                fill="url(#boostedGrad)"
+                name="+5% Retention"
+                dot={false}
+                activeDot={{ r: 4, fill: "#34d399" }}
+              />
+            )}
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+
+      {/* Toggle */}
+      <div
+        onClick={() => setCompareRetention(!compareRetention)}
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 10,
+          padding: "10px 16px",
+          background: compareRetention ? "rgba(52, 211, 153, 0.1)" : "#151515",
+          border: compareRetention ? "1px solid rgba(52, 211, 153, 0.3)" : "1px solid #2a2a2a",
+          borderRadius: 8,
+          cursor: "pointer",
+          marginBottom: 32,
+          fontSize: 13,
+          color: compareRetention ? "#34d399" : "#888",
+          transition: "all 0.2s",
+          userSelect: "none",
+        }}
+      >
+        <div style={{
+          width: 16, height: 16, borderRadius: 4,
+          background: compareRetention ? "#34d399" : "transparent",
+          border: compareRetention ? "none" : "1.5px solid #555",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: 11, color: "#0d0d0d", fontWeight: 700,
+        }}>
+          {compareRetention && "✓"}
+        </div>
+        Show impact of +5% retention improvement
+      </div>
+
+      {/* Sliders */}
+      <div style={{
+        background: "#111",
+        borderRadius: 16,
+        border: "1px solid #1e1e1e",
+        padding: 24,
+      }}>
+        <div style={{ fontSize: 12, color: "#7c5cfc", fontFamily: "'Space Mono', monospace", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 20 }}>
+          adjust growth levers
+        </div>
+
+        <Slider
+          label="Current MAU"
+          value={mau}
+          onChange={setMau}
+          min={100000}
+          max={5000000}
+          step={100000}
+          unit=""
+          description="Starting monthly active users"
+        />
+        <Slider
+          label="Monthly organic growth"
+          value={organicGrowth}
+          onChange={setOrganicGrowth}
+          min={1}
+          max={40}
+          step={1}
+          unit="%"
+          description="New users from discovery, SEO, app store, word of mouth"
+        />
+        <Slider
+          label="Day 7 retention"
+          value={d7Retention}
+          onChange={setD7Retention}
+          min={5}
+          max={80}
+          step={1}
+          unit="%"
+          description="% of new users who return after 7 days"
+        />
+        <Slider
+          label="Day 30 retention"
+          value={d30Retention}
+          onChange={setD30Retention}
+          min={2}
+          max={60}
+          step={1}
+          unit="%"
+          description="% of new users still active after 30 days"
+        />
+        <Slider
+          label="Viral coefficient"
+          value={viralCoeff}
+          onChange={setViralCoeff}
+          min={0}
+          max={0.5}
+          step={0.01}
+          unit="x"
+          description="How many new users each active user brings (via sharing Ira)"
+        />
+        <Slider
+          label="Monthly churn"
+          value={churn}
+          onChange={setChurn}
+          min={1}
+          max={25}
+          step={1}
+          unit="%"
+          description="% of MAU lost each month"
+        />
+      </div>
+
+      {/* Insight box */}
+      <div style={{
+        marginTop: 24,
+        background: "rgba(124, 92, 252, 0.06)",
+        border: "1px solid rgba(124, 92, 252, 0.15)",
+        borderRadius: 12,
+        padding: 20,
+      }}>
+        <div style={{ fontSize: 12, color: "#7c5cfc", fontFamily: "'Space Mono', monospace", marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.08em" }}>insight</div>
+        <div style={{ fontSize: 14, color: "#ccc", lineHeight: 1.6 }}>
+          {d30Retention < 15
+            ? "At sub-15% D30 retention, growth is leaky. Every acquired user costs more than they're worth long-term. The highest-leverage move right now is improving the first 48-hour experience to boost early retention before scaling acquisition."
+            : d30Retention < 25
+            ? "D30 retention in the 15-25% range is typical for AI companion apps. The unlock is pushing past 25% — that's where compounding virality kicks in. Focus on Mesh (memory) depth and Silk voice quality to create habit loops that bring users back."
+            : viralCoeff < 0.1
+            ? "Retention is solid but virality is low. Ira's WhatsApp and Telegram presence is a natural sharing surface. Making it dead simple to share a voice note or conversation snippet could push the viral coefficient above 0.15 where growth becomes self-sustaining."
+            : `Strong fundamentals. At ${d30Retention}% D30 retention and ${viralCoeff}x viral coefficient, growth compounds aggressively. The focus should shift to monetization and channel expansion — every new platform (Instagram DMs, Discord, web) multiplies the base.`
+          }
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div style={{
+        marginTop: 40,
+        paddingTop: 20,
+        borderTop: "1px solid #1a1a1a",
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        fontSize: 11,
+        color: "#444",
+        fontFamily: "'Space Mono', monospace",
+      }}>
+        <span>built by muskan — product & strategy</span>
+        <span>framework only, no real data</span>
+      </div>
+    </div>
+  );
+}
